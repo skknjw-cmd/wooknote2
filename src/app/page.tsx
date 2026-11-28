@@ -34,6 +34,7 @@ import { saveNote as dbSave, getNotes as dbGetNotes } from "@/lib/db";
 import { assembleTurns, nextSpeakerBase, type RawSegment } from "@/lib/turnAssembly";
 import { saveNoteToFolder, pickSaveFolder, getSaveFolderName } from "@/lib/folderStorage";
 import { pushToNotion } from "@/lib/notionSave";
+import { isClovaNoteText, parseClovaNoteText } from "@/lib/clovaNoteImport";
 import type {
   NoteRecord,
   Participant,
@@ -65,6 +66,16 @@ function emptyNote(method?: InputMode): NoteRecord {
     nextAgenda: [],
     context: "",
   };
+}
+
+// 텍스트 입력 → 발화 + (클로바노트 실명이 있으면) 참석자.
+// 클로바노트 복사 형식("이름 / 00:01" 머리줄)이면 전용 파서, 아니면 기존 줄 단위 파서.
+function parseTextInput(text: string): { turns: TurnSegment[]; participants: Participant[] } {
+  if (isClovaNoteText(text)) {
+    const imported = parseClovaNoteText(text);
+    if (imported.turns.length > 0) return imported;
+  }
+  return { turns: parseTextToTurns(text), participants: [] };
 }
 
 // 텍스트 → TurnSegment 파싱 ([화자 N] 또는 "이름: 내용" 또는 단순 줄바꿈)
@@ -711,12 +722,20 @@ export default function Home() {
     if (!currentNote) setCurrentNote(note);
 
     // AI 분석 없이 바로 저장한다. 분석은 "다시 정리" 버튼에서만 실행된다.
-    const textTurns = parseTextToTurns(data.text);
+    const { turns: textTurns, participants: importedParticipants } = parseTextInput(data.text);
+    // 클로바노트에서 가져온 실명은 같은 sp의 기존 참석자를 덮어쓴다.
+    const participants = importedParticipants.length > 0
+      ? [
+          ...(note.participants ?? []).filter((p) => !importedParticipants.some((ip) => ip.sp === p.sp)),
+          ...importedParticipants,
+        ]
+      : note.participants;
     setSavingToNotion(true);
     try {
       await finalizeNote({
         ...note,
         segments: textTurns,
+        participants,
         title: data.title || note.title,
         meetingDate: data.date || note.meetingDate,
       });

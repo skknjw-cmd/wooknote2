@@ -7,6 +7,18 @@ const webBuildRel = "./node_modules/@huggingface/transformers/dist/transformers.
 const webBuildAbs = path.resolve("node_modules/@huggingface/transformers/dist/transformers.web.js");
 
 const nextConfig: NextConfig = {
+  // 서비스워커 스크립트는 HTTP 캐시에 남으면 새 배포가 늦게 반영된다(Next PWA 가이드 권장).
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+        ],
+      },
+    ];
+  },
   // Turbopack (dev) — plain strings unconditionally override for all contexts (incl. workers)
   turbopack: {
     resolveAlias: {

@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.wooknote2.twa",
+      "sha256_cert_fingerprints": [
+        "D1:B5:5A:B6:84:05:D9:41:06:A0:CA:2F:CF:65:F8:29:47:00:7A:BA:9B:3A:E2:90:CC:E1:68:8F:E3:25:11:80"
+      ]
+    }
+  }
+]
