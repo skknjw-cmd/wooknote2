@@ -1,7 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import type { NoteRecord } from "@/types/meeting";
+import { isFolderPickerSupported } from "@/lib/folderStorage";
+
+const noopSubscribe = () => () => {};
 
 interface NoteListProps {
   notes: NoteRecord[];
@@ -15,6 +18,9 @@ interface NoteListProps {
 }
 
 export default function NoteList({ notes, currentId, collapsed, onSelect, onNew, onSettings, folderName, onPickFolder }: NoteListProps) {
+  // 폴더 저장(File System Access API)은 안드로이드 크롬·사파리에 없다. 없으면 눌러도
+  // 아무 일도 안 일어나는 줄을 보여주지 않는다. 서버 렌더에서는 false 로 두어 하이드레이션이 어긋나지 않게 한다.
+  const folderSupported = useSyncExternalStore(noopSubscribe, isFolderPickerSupported, () => false);
   const todayStart = new Date().setHours(0, 0, 0, 0);
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
@@ -118,7 +124,7 @@ export default function NoteList({ notes, currentId, collapsed, onSelect, onNew,
         )}
       </div>
 
-      {onPickFolder && (
+      {onPickFolder && folderSupported && (
         <div
           onClick={onPickFolder}
           title={folderName ? `저장 폴더: ${folderName}` : "저장 폴더 지정"}

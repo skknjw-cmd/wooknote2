@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import NoteList from "@/components/Sidebar/NoteList";
 import LiveTranscript from "@/components/Recording/LiveTranscript";
 import ActionBar from "@/components/Layout/ActionBar";
@@ -117,6 +117,34 @@ export default function AppShell({
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [analysisOpen, setAnalysisOpen] = useState(false);
 
+  // 폰 폭(<=700px)에서는 사이드바와 오른쪽 패널이 화면 위에 뜨는 드로어가 된다.
+  // 데스크톱의 접힘 상태(collapsed / panelCollapsed)와 따로 둔다 — 같은 값을 쓰면 폰에서
+  // 연 드로어를 데스크톱 폭으로 돌아왔을 때 접힌 채로 남기거나 그 반대가 된다.
+  // 기준 폭은 globals.css 의 @media (max-width: 700px) 와 같아야 한다.
+  const isNarrow = useIsNarrow();
+  const [drawerState, setDrawer] = useState<null | "sidebar" | "panel">(null);
+  // 넓은 화면으로 돌아오면 드로어는 없는 것으로 본다.
+  const drawer = isNarrow ? drawerState : null;
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawer]);
+
+  function toggleSidebar() {
+    if (isNarrow) setDrawer((d) => (d === "sidebar" ? null : "sidebar"));
+    else setCollapsed((c) => !c);
+  }
+  function openPanel() {
+    if (isNarrow) setDrawer("panel");
+    else setPanelCollapsed(false);
+  }
+  // 드로어 안에서 노트를 고르거나 새로 만들면 드로어를 닫아 본문이 보이게 한다.
+  function closeDrawerThen<A extends unknown[]>(fn: (...args: A) => void) {
+    return (...args: A) => { setDrawer(null); fn(...args); };
+  }
+
 
   // 지금 보고 있는 노트가 실제로 녹음 중인가. 다른 노트를 녹음 중이면 이 패널은 녹음 상태가 아니다.
   const isRecordingThisNote = isRecording && (!recordingNoteId || currentNote?.id === recordingNoteId);
@@ -125,15 +153,16 @@ export default function AppShell({
 
   return (
     <div
-      className={`app2${collapsed ? " sidebar-collapsed" : ""}`}
+      className={`app2${!isNarrow && collapsed ? " sidebar-collapsed" : ""}${drawer === "sidebar" ? " m-sidebar-open" : ""}${drawer === "panel" ? " m-panel-open" : ""}`}
       style={{ height: "100vh" }}
     >
       {/* Top bar */}
       <div className="topbar" style={{ gridColumn: "1 / -1" }}>
         <button
           className="icon-btn"
-          onClick={() => setCollapsed((c) => !c)}
-          title={collapsed ? "사이드바 열기" : "사이드바 닫기"}
+          onClick={toggleSidebar}
+          title={(isNarrow ? drawer !== "sidebar" : collapsed) ? "사이드바 열기" : "사이드바 닫기"}
+          aria-label="노트 목록"
         >
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
             <rect x="2" y="2" width="12" height="12" rx="2" />
@@ -199,13 +228,14 @@ export default function AppShell({
           <button
             type="button"
             className="notion-chip"
-            onClick={() => setPanelCollapsed(false)}
+            onClick={openPanel}
             title="저장 상태 자세히 보기"
+            aria-label={`저장 상태: ${chip.label}`}
           >
             <span className="ico">{chip.ico}</span>
-            {chip.label}
+            <span className="chip-label">{chip.label}</span>
           </button>
-          <button className="icon-btn" title="내보내기" onClick={onExport}>
+          <button className="icon-btn" title="내보내기" aria-label="내보내기" onClick={onExport}>
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M8 2v8M5 7l3 3 3-3" strokeLinecap="round" strokeLinejoin="round" />
               <path d="M3 12h10" strokeLinecap="round" />
@@ -218,10 +248,10 @@ export default function AppShell({
       <NoteList
         notes={notes}
         currentId={currentNote?.id}
-        collapsed={collapsed}
-        onSelect={onSelectNote}
-        onNew={onNewNote}
-        onSettings={onSettings}
+        collapsed={!isNarrow && collapsed}
+        onSelect={closeDrawerThen(onSelectNote)}
+        onNew={closeDrawerThen(onNewNote)}
+        onSettings={closeDrawerThen(() => onSettings?.())}
         folderName={folderName}
         onPickFolder={onPickFolder}
       />
@@ -268,8 +298,18 @@ export default function AppShell({
 
           {/* 오른쪽 패널 — 폭은 접힘 상태에서 계산되므로 인라인으로 둔다 */}
           <div
-            className={panelCollapsed ? "side-panel collapsed" : "side-panel"}
+            className={!isNarrow && panelCollapsed ? "side-panel collapsed" : "side-panel"}
           >
+            {/* 폰 드로어에서만 보이는 닫기 줄 (데스크톱에서는 CSS로 숨김) */}
+            <div className="m-drawer-head">
+              <span>회의 정보</span>
+              <button className="icon-btn" onClick={() => setDrawer(null)} title="닫기" aria-label="닫기">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                  <line x1="4" y1="4" x2="12" y2="12" />
+                  <line x1="12" y1="4" x2="4" y2="12" />
+                </svg>
+              </button>
+            </div>
             <MeetingInfoPanel
               note={currentNote}
               participants={participants}
@@ -295,6 +335,9 @@ export default function AppShell({
         />
       </div>
 
+      {/* 폰 드로어 뒤 배경 — 누르면 닫힌다 */}
+      {drawer && <div className="m-drawer-backdrop" onClick={() => setDrawer(null)} />}
+
       {analysisOpen && (
         <AnalysisView
           note={currentNote}
@@ -310,5 +353,21 @@ export default function AppShell({
         <ModelLoadingOverlay status={modelStatus} progress={modelProgress} />
       )}
     </div>
+  );
+}
+
+/** (max-width: 700px) 일치 여부. 서버 렌더와 하이드레이션 중에는 false — 그 사이 폰 화면이
+ *  깨지지 않게 드로어 숨김은 CSS 미디어 쿼리가 맡고, 이 값은 버튼이 무엇을 열지 고르는 데 쓴다. */
+const NARROW_QUERY = "(max-width: 700px)";
+function subscribeNarrow(onChange: () => void) {
+  const mq = window.matchMedia(NARROW_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+function useIsNarrow(): boolean {
+  return useSyncExternalStore(
+    subscribeNarrow,
+    () => window.matchMedia(NARROW_QUERY).matches,
+    () => false,
   );
 }

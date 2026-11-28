@@ -775,6 +775,10 @@ a { color: inherit; text-decoration: none; }
 .entry-body textarea.tx { font-size: 14px; line-height: 1.65; padding: 14px 16px; min-height: 320px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--ink); font-family: inherit; resize: vertical; }
 .entry-body textarea.tx:focus { outline: none; border-color: var(--ink-3); }
 .entry-body .note { font-size: 11.5px; color: var(--ink-4); line-height: 1.5; }
+.entry-body .label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.entry-body .paste-btn { min-height: 40px; padding: 0 14px; font-size: 12.5px; font-weight: 500; color: var(--ink-2); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-family: inherit; }
+.entry-body .paste-btn:hover { border-color: var(--ink-3); }
+.entry-body .paste-hint { color: var(--ink-3); }
 .entry-foot { padding: 14px 24px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: center; flex-shrink: 0; background: var(--surface); }
 .entry-foot .secondary { font-size: 12.5px; color: var(--ink-3); background: transparent; border: none; cursor: pointer; }
 .entry-foot .primary { margin-left: auto; background: var(--ink); color: #fff; border: none; border-radius: 8px; padding: 9px 18px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -836,3 +840,140 @@ a { color: inherit; text-decoration: none; }
 }
 .overlay-h .spacer { flex: 1; }
 .overlay-body { flex: 1; overflow-y: auto; padding: 20px 24px; }
+
+/* ── 폰 드로어 보조 요소 — 데스크톱에서는 보이지 않는다 ── */
+.m-drawer-head, .m-drawer-backdrop { display: none; }
+
+/* ============================================================
+   폰 폭 (<= 700px)
+   - 트랜스크립트가 전체 폭을 쓴다.
+   - 사이드바·오른쪽 패널은 기본 숨김, 버튼으로 여는 오버레이 드로어
+     (AppShell 의 drawer 상태가 .m-sidebar-open / .m-panel-open 를 붙인다).
+   - 버튼 터치 영역을 40px 안팎으로 키운다.
+   기준 폭은 AppShell.tsx 의 NARROW_QUERY 와 같아야 한다.
+============================================================ */
+@media (max-width: 700px) {
+  /* AppShell 이 인라인으로 height:100vh 를 주므로 !important 로 덮는다.
+     dvh 는 모바일 주소창이 접히고 펴질 때의 실제 보이는 높이다. */
+  .app2 { grid-template-columns: minmax(0, 1fr); height: 100vh !important; height: 100dvh !important; }
+  .main-area { min-width: 0; }
+
+  .topbar { height: 52px; padding: 0 6px 0 4px; gap: 4px; }
+  .topbar .title-input { min-width: 0; font-size: 15px; margin-left: 0; }
+  .topbar .actions { flex-shrink: 0; gap: 2px; }
+  .notion-chip { min-height: 40px; min-width: 40px; padding: 0 10px; justify-content: center; }
+  /* 제목 칸이 남도록 칩은 아이콘만. 글자 상태는 칩을 눌러 여는 패널이 말한다. */
+  .notion-chip .chip-label { display: none; }
+  .notion-chip .ico { font-size: 14px; }
+
+  .icon-btn { width: 40px; height: 40px; }
+  .btn { min-height: 40px; padding: 0 12px; font-size: 13px; }
+
+  /* 사이드바 드로어 (왼쪽) */
+  .app2 > .sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0;
+    width: min(300px, 84vw);
+    z-index: 40;
+    transform: translateX(-105%); visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s;
+    box-shadow: var(--shadow-3);
+  }
+  .app2.m-sidebar-open > .sidebar { transform: none; visibility: visible; }
+  .sb-newbtn { height: 40px; font-size: 13px; }
+  .sb-newbtn .kbd { display: none; }
+  .sb-search input { height: 40px; font-size: 14px; }
+  .sb-item { padding: 10px 12px; min-height: 44px; }
+
+  /* 오른쪽 패널 드로어 */
+  .panel-handle { display: none; }
+  .side-panel {
+    position: fixed; top: 0; right: 0; bottom: 0;
+    width: min(360px, 88vw);
+    z-index: 40;
+    background: var(--surface);
+    transform: translateX(105%); visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s;
+    box-shadow: var(--shadow-3);
+  }
+  .app2.m-panel-open .side-panel { transform: none; visibility: visible; }
+  .m-drawer-head {
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 1;
+    padding: 6px 6px 6px 16px; background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    font-size: 13px; font-weight: 600; color: var(--ink);
+  }
+  .m-drawer-backdrop {
+    display: block; position: fixed; inset: 0; z-index: 39;
+    background: rgba(24,24,27,0.4);
+  }
+  .meeting-info-panel { padding: 16px 12px; }
+
+  /* 트랜스크립트 */
+  .tr-head { padding: 8px 12px; }
+  .tr-kw { padding: 6px 12px 8px; }
+  .tr-body { padding: 8px 12px 14px; }
+  .kw-chip { padding: 6px 12px; }
+  .tr-actions { opacity: 1; }          /* 터치에는 hover 가 없다 */
+  .tr-action-btn { width: 36px; height: 36px; }
+  .tr-rec { padding: 10px 12px; }
+  .tr-rec .rb { width: 44px; height: 44px; border-radius: 12px; }
+  .action-bar { padding: 8px 12px; }
+  .action-bar .ab-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+  /* 모달: 화면에 고정, 키보드·긴 내용일 때 세로 스크롤, 폭은 화면에 맞춘다.
+     margin:auto 로 가운데 두면 내용이 화면보다 길 때 위쪽이 잘리지 않는다. */
+  .modal-bg { position: fixed; align-items: flex-start; justify-content: flex-start; padding: 16px; overflow-y: auto; }
+  .modal-bg > * { margin: auto; }
+  .modal, .api-key-modal, .export-modal { width: 100%; max-width: 460px; padding: 18px 16px; }
+  .api-key-modal > div > button { min-height: 40px; }
+  .export-modal .opt-row { min-height: 40px; }
+  .export-modal .opt-row input { width: 18px; height: 18px; }
+  .export-modal .actions .btn { flex: 1; justify-content: center; }
+  .fmt-card { min-height: 64px; }
+
+  /* 모드 선택(첫 화면) */
+  .landing-nav { padding: 10px 16px; gap: 8px; }
+  .landing-nav .links { display: none; }
+  .landing-hero { padding: 28px 16px 20px; }
+  .landing-hero h1 { font-size: 24px; }
+  .landing-hero p { font-size: 14px; }
+  .method-grid { grid-template-columns: 1fr; gap: 10px; padding: 0 16px; margin-bottom: 28px; }
+  .method-card { padding: 16px; }
+  .method-card:hover { transform: none; }
+  .method-card .ic { margin-bottom: 10px; }
+  .method-card p { margin-bottom: 10px; }
+  .recent-row { padding: 0 16px 32px; }
+  .recent-grid { grid-template-columns: 1fr; }
+  .recent-row .h-row .more { min-height: 40px; }
+
+  /* 녹음 준비(참여자) */
+  .roster-stage { align-items: flex-start; padding: 68px 12px 24px; }
+  .roster-card { padding: 20px 16px 16px; }
+  .roster-card h2 { font-size: 18px; }
+  .roster-row .role-input { width: 72px; }
+  .roster-row .name-input { min-width: 0; }
+  .roster-row .del-btn { opacity: 1; width: 36px; height: 36px; }
+  .add-row { min-height: 44px; }
+  .roster-foot .skip { min-height: 40px; padding: 0 4px; }
+  .roster-foot .start { min-height: 44px; padding: 0 18px; }
+  .cal-suggest { flex-wrap: wrap; }
+  .cal-suggest button { min-height: 36px; }
+
+  /* 텍스트 / 오디오 / 화상 입력 화면 */
+  .entry-head { padding: 8px 12px; }
+  .entry-head .back { min-height: 40px; }
+  .entry-body { padding: 16px; }
+  .entry-body .meta-row { grid-template-columns: 1fr; }
+  .entry-body input.tx { min-height: 40px; }
+  .entry-body textarea.tx { min-height: 240px; }
+  .entry-foot { padding: 10px 12px; }
+  .entry-foot .secondary { min-height: 40px; }
+  .entry-foot .primary { min-height: 44px; }
+  .dropzone { padding: 28px 16px; }
+  .video-providers { grid-template-columns: 1fr; }
+  .url-row .join-btn { min-height: 44px; }
+
+  /* 분석 전체화면 */
+  .overlay-body { padding: 16px; }
+}
